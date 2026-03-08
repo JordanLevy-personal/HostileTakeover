@@ -1,4 +1,4 @@
-using HostileTakeover.Config;
+using HostileTakeover.Definitions;
 using UnityEngine;
 
 namespace HostileTakeover.Gameplay
@@ -8,61 +8,62 @@ namespace HostileTakeover.Gameplay
     [RequireComponent(typeof(SpriteRenderer))]
     public sealed class PlayerMover : MonoBehaviour
     {
-        private Rigidbody2D playerRigidbody;
-        private CircleCollider2D playerCollider;
-        private SpriteRenderer spriteRenderer;
-        private ArenaBounds arenaBounds;
-        private Vector2 movementInput;
-        private float moveSpeed = 7f;
-        private float radius = 0.35f;
+        private Rigidbody2D _playerRigidbody;
+        private CircleCollider2D _playerCollider;
+        private SpriteRenderer _spriteRenderer;
+        private ArenaBounds _arenaBounds;
+        private Vector2 _movementInput;
+        private float _moveSpeed = 7f;
+        private float _radius = 0.35f;
 
-        public float Radius => radius;
+        public float Radius => _radius;
 
-        public void Initialize(PlayerConfig config, ArenaBounds arena)
+        public void Initialize(PlayerDefinition definition, ArenaBounds arena)
         {
-            moveSpeed = config.moveSpeed;
-            radius = config.radius;
-            arenaBounds = arena;
+            _moveSpeed = definition.MoveSpeed;
+            _radius = definition.Radius;
+            _arenaBounds = arena;
 
-            playerRigidbody = GetComponent<Rigidbody2D>();
-            playerCollider = GetComponent<CircleCollider2D>();
-            spriteRenderer = GetComponent<SpriteRenderer>();
+            _playerRigidbody = GetComponent<Rigidbody2D>();
+            _playerCollider = GetComponent<CircleCollider2D>();
+            _spriteRenderer = GetComponent<SpriteRenderer>();
 
-            playerRigidbody.gravityScale = 0f;
-            playerRigidbody.constraints = RigidbodyConstraints2D.FreezeRotation;
-            playerRigidbody.interpolation = RigidbodyInterpolation2D.Interpolate;
+            _playerRigidbody.bodyType = RigidbodyType2D.Dynamic;
+            _playerRigidbody.gravityScale = 0f;
+            _playerRigidbody.constraints = RigidbodyConstraints2D.FreezeRotation;
+            _playerRigidbody.interpolation = RigidbodyInterpolation2D.Interpolate;
 
-            playerCollider.isTrigger = true;
-            playerCollider.radius = radius;
+            _playerCollider.isTrigger = true;
+            _playerCollider.radius = _radius;
 
-            spriteRenderer.sprite = RuntimeSpriteFactory.WhiteSquareSprite;
-            spriteRenderer.color = config.color;
-            spriteRenderer.sortingOrder = 20;
+            _spriteRenderer.sprite = RuntimeSpriteFactory.WhiteSquareSprite;
+            _spriteRenderer.color = definition.Color;
+            _spriteRenderer.sortingOrder = 20;
 
-            transform.localScale = Vector3.one * (radius * 2f);
+            transform.localScale = Vector3.one * (_radius * 2f);
         }
 
         private void Update()
         {
             var horizontal = Input.GetAxisRaw("Horizontal");
             var vertical = Input.GetAxisRaw("Vertical");
-            movementInput = new Vector2(horizontal, vertical);
+            _movementInput = new Vector2(horizontal, vertical);
 
-            if (movementInput.sqrMagnitude > 1f)
+            if (_movementInput.sqrMagnitude > 1f)
             {
-                movementInput = movementInput.normalized;
+                _movementInput = _movementInput.normalized;
             }
         }
 
         private void FixedUpdate()
         {
-            if (playerRigidbody == null || arenaBounds == null)
+            if (_playerRigidbody == null || _arenaBounds == null)
             {
                 return;
             }
 
-            var nextPosition = playerRigidbody.position + (movementInput * moveSpeed * Time.fixedDeltaTime);
-            playerRigidbody.MovePosition(arenaBounds.ClampInside(nextPosition, radius));
+            var nextPosition = _playerRigidbody.position + (_movementInput * _moveSpeed * Time.fixedDeltaTime);
+            _playerRigidbody.MovePosition(_arenaBounds.ClampInside(nextPosition, _radius));
         }
     }
 }

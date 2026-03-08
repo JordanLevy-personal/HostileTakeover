@@ -1,56 +1,89 @@
-using HostileTakeover.Config;
+using HostileTakeover.Definitions;
+using HostileTakeover.Gameplay.Economy;
+using HostileTakeover.Gameplay.Pooling;
 using UnityEngine;
 
 namespace HostileTakeover.Gameplay
 {
     public sealed class EnemySpawner : MonoBehaviour
     {
-        private ArenaBounds arenaBounds;
-        private Transform target;
-        private EnemyConfig enemyConfig;
-        private float spawnInterval = 0.8f;
-        private float spawnOffset = 1.25f;
-        private float spawnCooldown;
+        private ArenaBounds _arenaBounds;
+        private Transform _target;
+        private EnemyDefinition _enemyDefinition;
+        private SpawnerDefinition _spawnerDefinition;
+        private EnemyRegistry _enemyRegistry;
+        private CapitalDropSpawner _capitalDropSpawner;
+        private ComponentPool<EnemyActor> _enemyPool;
+        private Transform _poolRoot;
+        private float _spawnCooldown;
 
-        public void Initialize(SpawnerConfig spawner, EnemyConfig enemy, ArenaBounds arena, Transform movementTarget)
+        public void Initialize(
+            SpawnerDefinition spawnerDefinition,
+            EnemyDefinition enemyDefinition,
+            ArenaBounds arena,
+            Transform movementTarget,
+            EnemyRegistry enemyRegistry,
+            CapitalDropSpawner capitalDropSpawner)
         {
-            arenaBounds = arena;
-            target = movementTarget;
-            enemyConfig = enemy;
-            spawnInterval = spawner.spawnInterval;
-            spawnOffset = spawner.spawnOffset;
-            spawnCooldown = 0f;
+            _arenaBounds = arena;
+            _target = movementTarget;
+            _enemyDefinition = enemyDefinition;
+            _spawnerDefinition = spawnerDefinition;
+            _enemyRegistry = enemyRegistry;
+            _capitalDropSpawner = capitalDropSpawner;
+            _spawnCooldown = 0f;
+
+            if (_poolRoot == null)
+            {
+                _poolRoot = new GameObject("Enemy Pool").transform;
+                _poolRoot.SetParent(transform, false);
+            }
+
+            if (_enemyPool == null)
+            {
+                _enemyPool = new ComponentPool<EnemyActor>(CreateEnemyActor, _poolRoot, _spawnerDefinition.EnemyPoolSize);
+            }
         }
 
         private void Update()
         {
-            if (arenaBounds == null || target == null || enemyConfig == null)
+            if (_arenaBounds == null || _target == null || _enemyDefinition == null || _spawnerDefinition == null)
             {
                 return;
             }
 
-            spawnCooldown -= Time.deltaTime;
-            if (spawnCooldown > 0f)
+            _spawnCooldown -= Time.deltaTime;
+            if (_spawnCooldown > 0f)
             {
                 return;
             }
 
             SpawnEnemy();
-            spawnCooldown = spawnInterval;
+            _spawnCooldown = _spawnerDefinition.SpawnInterval;
         }
 
         private void SpawnEnemy()
         {
-            var enemyObject = new GameObject("Enemy");
-            enemyObject.transform.SetParent(transform, false);
-            enemyObject.transform.position = arenaBounds.GetRandomSpawnPosition(spawnOffset + enemyConfig.radius);
+            var enemy = _enemyPool.Get();
+            enemy.Spawn(_arenaBounds.GetRandomSpawnPosition(_spawnerDefinition.SpawnOffset + _enemyDefinition.Radius));
+        }
 
+        private EnemyActor CreateEnemyActor()
+        {
+            var enemyObject = new GameObject("Enemy");
+            enemyObject.transform.SetParent(_poolRoot, false);
             enemyObject.AddComponent<SpriteRenderer>();
             enemyObject.AddComponent<CircleCollider2D>();
             enemyObject.AddComponent<Rigidbody2D>();
 
-            var mover = enemyObject.AddComponent<EnemyMover>();
-            mover.Initialize(enemyConfig, target);
+            var enemyActor = enemyObject.AddComponent<EnemyActor>();
+            enemyActor.Configure(_enemyDefinition, _target, _enemyRegistry, _capitalDropSpawner, ReleaseEnemy);
+            return enemyActor;
+        }
+
+        private void ReleaseEnemy(EnemyActor enemyActor)
+        {
+            _enemyPool.Release(enemyActor);
         }
     }
 }

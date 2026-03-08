@@ -1,4 +1,4 @@
-using HostileTakeover.Config;
+using HostileTakeover.Definitions;
 using UnityEngine;
 
 namespace HostileTakeover.Gameplay
@@ -19,12 +19,12 @@ namespace HostileTakeover.Gameplay
         public Vector2 HalfSize => halfSize;
         public Color BackgroundColor => backgroundColor;
 
-        public void Initialize(ArenaConfig config)
+        public void Initialize(ArenaDefinition definition)
         {
-            halfSize = config.halfSize;
-            borderThickness = config.borderThickness;
-            backgroundColor = config.backgroundColor;
-            boundaryColor = config.boundaryColor;
+            halfSize = definition.HalfSize;
+            borderThickness = definition.BorderThickness;
+            backgroundColor = definition.BackgroundColor;
+            boundaryColor = definition.BoundaryColor;
 
             ConfigureVisual(BackgroundName, Vector2.zero, halfSize * 2f, backgroundColor, -10);
             ConfigureVisual(TopBorderName, new Vector2(0f, halfSize.y), new Vector2((halfSize.x * 2f) + borderThickness, borderThickness), boundaryColor, -5);
@@ -57,6 +57,14 @@ namespace HostileTakeover.Gameplay
                 default:
                     return new Vector2(halfSize.x + spawnOffset, vertical);
             }
+        }
+
+        public bool IsOutside(Vector2 position, float padding)
+        {
+            return position.x < -halfSize.x - padding
+                || position.x > halfSize.x + padding
+                || position.y < -halfSize.y - padding
+                || position.y > halfSize.y + padding;
         }
 
         private void ConfigureVisual(string childName, Vector2 localPosition, Vector2 size, Color color, int sortingOrder)

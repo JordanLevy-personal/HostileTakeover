@@ -1,5 +1,8 @@
-using HostileTakeover.Config;
+using HostileTakeover.Definitions;
 using HostileTakeover.Gameplay;
+using HostileTakeover.Gameplay.Combat;
+using HostileTakeover.Gameplay.Economy;
+using HostileTakeover.Runtime;
 using UnityEngine;
 
 namespace HostileTakeover.Bootstrapping
@@ -20,16 +23,22 @@ namespace HostileTakeover.Bootstrapping
 
         private void Awake()
         {
-            var config = GameplayConfigLoader.LoadOrDefault();
+            var definitions = GameplayDefinitionsProvider.LoadOrCreateDefaults();
+            var capitalWallet = new CapitalWallet();
+            var combatRuntime = new PlayerCombatRuntime();
+            var enemyRegistry = new EnemyRegistry();
+            capitalWallet.CapitalChanged += capital => Debug.Log($"Capital: {capital}");
 
-            var arena = ResolveArena(config.arena);
+            var arena = ResolveArena(definitions.Arena);
             ResolveCamera(arena);
 
-            var player = ResolvePlayer(config.player, arena);
-            ResolveSpawner(config.spawner, config.enemy, arena, player.transform);
+            var projectileManager = ResolveProjectileManager(definitions.StarterWeapon, arena, enemyRegistry);
+            var capitalDropSpawner = ResolveCapitalDropSpawner(definitions.Capital);
+            var player = ResolvePlayer(definitions.Player, definitions.StarterWeapon, arena, enemyRegistry, projectileManager, capitalWallet, combatRuntime);
+            ResolveSpawner(definitions.Spawner, definitions.Enemy, arena, player.transform, enemyRegistry, capitalDropSpawner);
         }
 
-        private ArenaBounds ResolveArena(ArenaConfig config)
+        private ArenaBounds ResolveArena(ArenaDefinition definition)
         {
             var arena = Object.FindFirstObjectByType<ArenaBounds>();
             if (arena == null)
@@ -39,7 +48,7 @@ namespace HostileTakeover.Bootstrapping
                 arena = arenaObject.AddComponent<ArenaBounds>();
             }
 
-            arena.Initialize(config);
+            arena.Initialize(definition);
             return arena;
         }
 
@@ -72,7 +81,14 @@ namespace HostileTakeover.Bootstrapping
             return camera;
         }
 
-        private PlayerMover ResolvePlayer(PlayerConfig config, ArenaBounds arena)
+        private PlayerMover ResolvePlayer(
+            PlayerDefinition playerDefinition,
+            WeaponDefinition weaponDefinition,
+            ArenaBounds arena,
+            EnemyRegistry enemyRegistry,
+            ProjectileManager projectileManager,
+            CapitalWallet capitalWallet,
+            PlayerCombatRuntime combatRuntime)
         {
             var player = Object.FindFirstObjectByType<PlayerMover>();
             if (player == null)
@@ -82,15 +98,26 @@ namespace HostileTakeover.Bootstrapping
                 playerObject.AddComponent<SpriteRenderer>();
                 playerObject.AddComponent<CircleCollider2D>();
                 playerObject.AddComponent<Rigidbody2D>();
+                playerObject.AddComponent<PlayerCollector>();
+                playerObject.AddComponent<PlayerShooter>();
                 player = playerObject.AddComponent<PlayerMover>();
             }
 
             player.transform.position = Vector3.zero;
-            player.Initialize(config, arena);
+
+            player.Initialize(playerDefinition, arena);
+            player.GetComponent<PlayerCollector>().Initialize(capitalWallet);
+            player.GetComponent<PlayerShooter>().Initialize(weaponDefinition, enemyRegistry, projectileManager, combatRuntime);
             return player;
         }
 
-        private EnemySpawner ResolveSpawner(SpawnerConfig spawnerConfig, EnemyConfig enemyConfig, ArenaBounds arena, Transform playerTransform)
+        private EnemySpawner ResolveSpawner(
+            SpawnerDefinition spawnerDefinition,
+            EnemyDefinition enemyDefinition,
+            ArenaBounds arena,
+            Transform playerTransform,
+            EnemyRegistry enemyRegistry,
+            CapitalDropSpawner capitalDropSpawner)
         {
             var spawner = Object.FindFirstObjectByType<EnemySpawner>();
             if (spawner == null)
@@ -100,8 +127,36 @@ namespace HostileTakeover.Bootstrapping
                 spawner = spawnerObject.AddComponent<EnemySpawner>();
             }
 
-            spawner.Initialize(spawnerConfig, enemyConfig, arena, playerTransform);
+            spawner.Initialize(spawnerDefinition, enemyDefinition, arena, playerTransform, enemyRegistry, capitalDropSpawner);
             return spawner;
+        }
+
+        private ProjectileManager ResolveProjectileManager(WeaponDefinition weaponDefinition, ArenaBounds arena, EnemyRegistry enemyRegistry)
+        {
+            var projectileManager = Object.FindFirstObjectByType<ProjectileManager>();
+            if (projectileManager == null)
+            {
+                var projectileManagerObject = new GameObject("Projectile Manager");
+                projectileManagerObject.transform.SetParent(transform, false);
+                projectileManager = projectileManagerObject.AddComponent<ProjectileManager>();
+            }
+
+            projectileManager.Initialize(weaponDefinition, arena, enemyRegistry);
+            return projectileManager;
+        }
+
+        private CapitalDropSpawner ResolveCapitalDropSpawner(CapitalDefinition capitalDefinition)
+        {
+            var capitalDropSpawner = Object.FindFirstObjectByType<CapitalDropSpawner>();
+            if (capitalDropSpawner == null)
+            {
+                var capitalDropSpawnerObject = new GameObject("Capital Drop Spawner");
+                capitalDropSpawnerObject.transform.SetParent(transform, false);
+                capitalDropSpawner = capitalDropSpawnerObject.AddComponent<CapitalDropSpawner>();
+            }
+
+            capitalDropSpawner.Initialize(capitalDefinition);
+            return capitalDropSpawner;
         }
 
         private static Color ScaleColor(Color color, float multiplier)
