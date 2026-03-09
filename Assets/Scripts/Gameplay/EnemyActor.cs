@@ -79,6 +79,21 @@ namespace HostileTakeover.Gameplay
             }
         }
 
+        public void Despawn(bool awardDrops)
+        {
+            if (!IsSpawned)
+            {
+                return;
+            }
+
+            if (awardDrops)
+            {
+                _capitalDropSpawner.SpawnDrops(Position, _definition.CapitalDrops);
+            }
+
+            ReturnToPool();
+        }
+
         private void FixedUpdate()
         {
             if (!IsSpawned || _enemyRigidbody == null || _target == null)
@@ -98,8 +113,7 @@ namespace HostileTakeover.Gameplay
 
         private void Die()
         {
-            _capitalDropSpawner.SpawnDrops(Position, _definition.CapitalDrops);
-            ReturnToPool();
+            Despawn(true);
         }
 
         private void ReturnToPool()

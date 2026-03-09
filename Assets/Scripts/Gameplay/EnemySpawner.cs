@@ -1,6 +1,7 @@
 using HostileTakeover.Definitions;
 using HostileTakeover.Gameplay.Economy;
 using HostileTakeover.Gameplay.Pooling;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace HostileTakeover.Gameplay
@@ -14,7 +15,9 @@ namespace HostileTakeover.Gameplay
         private EnemyRegistry _enemyRegistry;
         private CapitalDropSpawner _capitalDropSpawner;
         private ComponentPool<EnemyActor> _enemyPool;
+        private readonly List<EnemyActor> _activeEnemies = new List<EnemyActor>();
         private Transform _poolRoot;
+        private bool _isSpawningEnabled;
         private float _spawnCooldown;
 
         public void Initialize(
@@ -31,6 +34,7 @@ namespace HostileTakeover.Gameplay
             _spawnerDefinition = spawnerDefinition;
             _enemyRegistry = enemyRegistry;
             _capitalDropSpawner = capitalDropSpawner;
+            _isSpawningEnabled = false;
             _spawnCooldown = 0f;
 
             if (_poolRoot == null)
@@ -47,7 +51,7 @@ namespace HostileTakeover.Gameplay
 
         private void Update()
         {
-            if (_arenaBounds == null || _target == null || _enemyDefinition == null || _spawnerDefinition == null)
+            if (!_isSpawningEnabled || _arenaBounds == null || _target == null || _enemyDefinition == null || _spawnerDefinition == null)
             {
                 return;
             }
@@ -66,6 +70,32 @@ namespace HostileTakeover.Gameplay
         {
             var enemy = _enemyPool.Get();
             enemy.Spawn(_arenaBounds.GetRandomSpawnPosition(_spawnerDefinition.SpawnOffset + _enemyDefinition.Radius));
+            _activeEnemies.Add(enemy);
+        }
+
+        public void SetSpawningEnabled(bool isEnabled)
+        {
+            _isSpawningEnabled = isEnabled;
+
+            if (isEnabled)
+            {
+                _spawnCooldown = 0f;
+            }
+        }
+
+        public void DespawnAllActive(bool awardDrops)
+        {
+            for (var i = _activeEnemies.Count - 1; i >= 0; i--)
+            {
+                var enemy = _activeEnemies[i];
+                if (enemy == null || !enemy.IsSpawned)
+                {
+                    _activeEnemies.RemoveAt(i);
+                    continue;
+                }
+
+                enemy.Despawn(awardDrops);
+            }
         }
 
         private EnemyActor CreateEnemyActor()
@@ -83,6 +113,7 @@ namespace HostileTakeover.Gameplay
 
         private void ReleaseEnemy(EnemyActor enemyActor)
         {
+            _activeEnemies.Remove(enemyActor);
             _enemyPool.Release(enemyActor);
         }
     }

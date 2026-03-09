@@ -3,6 +3,7 @@ using HostileTakeover.Gameplay;
 using HostileTakeover.Gameplay.Combat;
 using HostileTakeover.Gameplay.Economy;
 using HostileTakeover.Runtime;
+using HostileTakeover.UI;
 using UnityEngine;
 
 namespace HostileTakeover.Bootstrapping
@@ -23,6 +24,8 @@ namespace HostileTakeover.Bootstrapping
 
         private void Awake()
         {
+            Time.timeScale = 1f;
+
             var definitions = GameplayDefinitionsProvider.LoadOrCreateDefaults();
             var capitalWallet = new CapitalWallet();
             var combatRuntime = new PlayerCombatRuntime();
@@ -35,7 +38,9 @@ namespace HostileTakeover.Bootstrapping
             var projectileManager = ResolveProjectileManager(definitions.StarterWeapon, arena, enemyRegistry);
             var capitalDropSpawner = ResolveCapitalDropSpawner(definitions.Capital);
             var player = ResolvePlayer(definitions.Player, definitions.StarterWeapon, arena, enemyRegistry, projectileManager, capitalWallet, combatRuntime);
-            ResolveSpawner(definitions.Spawner, definitions.Enemy, arena, player.transform, enemyRegistry, capitalDropSpawner);
+            var spawner = ResolveSpawner(definitions.Spawner, definitions.Enemy, arena, player.transform, enemyRegistry, capitalDropSpawner);
+            var runLoopDriver = ResolveRunLoopDriver(spawner);
+            ResolveRunHudPresenter(capitalWallet, runLoopDriver.Controller);
         }
 
         private ArenaBounds ResolveArena(ArenaDefinition definition)
@@ -157,6 +162,33 @@ namespace HostileTakeover.Bootstrapping
 
             capitalDropSpawner.Initialize(capitalDefinition);
             return capitalDropSpawner;
+        }
+
+        private RunLoopDriver ResolveRunLoopDriver(EnemySpawner enemySpawner)
+        {
+            var runLoopDriver = Object.FindFirstObjectByType<RunLoopDriver>();
+            if (runLoopDriver == null)
+            {
+                var driverObject = new GameObject("Run Loop Driver");
+                driverObject.transform.SetParent(transform, false);
+                runLoopDriver = driverObject.AddComponent<RunLoopDriver>();
+            }
+
+            runLoopDriver.Initialize(enemySpawner, 60f);
+            return runLoopDriver;
+        }
+
+        private RunHudPresenter ResolveRunHudPresenter(CapitalWallet capitalWallet, RunStateController runStateController)
+        {
+            var runHudPresenter = Object.FindFirstObjectByType<RunHudPresenter>();
+            if (runHudPresenter == null)
+            {
+                var presenterObject = new GameObject("Run HUD");
+                runHudPresenter = presenterObject.AddComponent<RunHudPresenter>();
+            }
+
+            runHudPresenter.Initialize(capitalWallet, runStateController);
+            return runHudPresenter;
         }
 
         private static Color ScaleColor(Color color, float multiplier)
